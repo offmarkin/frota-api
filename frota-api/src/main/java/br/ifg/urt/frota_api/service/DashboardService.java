@@ -33,11 +33,12 @@ public class DashboardService {
     private final DocumentoRepository documentoRepository;
     private final ManutencaoService manutencaoService;
     private final DocumentoService documentoService;
+    private final ViagemRepository viagemRepository;
 
     public DashboardService(VeiculoRepository veiculoRepository, MotoristaRepository motoristaRepository,
                             AbastecimentoRepository abastecimentoRepository, ManutencaoRepository manutencaoRepository,
                             DocumentoRepository documentoRepository, ManutencaoService manutencaoService,
-                            DocumentoService documentoService) {
+                            DocumentoService documentoService, ViagemRepository viagemRepository) {
         this.veiculoRepository = veiculoRepository;
         this.motoristaRepository = motoristaRepository;
         this.abastecimentoRepository = abastecimentoRepository;
@@ -45,6 +46,7 @@ public class DashboardService {
         this.documentoRepository = documentoRepository;
         this.manutencaoService = manutencaoService;
         this.documentoService = documentoService;
+        this.viagemRepository = viagemRepository;
     }
 
     /** Custos por veículo no período: combustível + manutenção + documentos (seguro, IPVA, licenciamento). */
@@ -104,6 +106,7 @@ public class DashboardService {
         return new ResumoFrotaDTO(
                 veiculoRepository.countByStatus(StatusVeiculo.ATIVO),
                 veiculoRepository.countByStatus(StatusVeiculo.EM_MANUTENCAO),
+                viagemRepository.countByDataHoraDevolucaoIsNull(),
                 motoristaRepository.countByAtivoTrue(),
                 alertas.stream().filter(x -> x.situacao() == SituacaoVencimento.VENCIDO).count(),
                 alertas.stream().filter(x -> x.situacao() == SituacaoVencimento.A_VENCER).count(),

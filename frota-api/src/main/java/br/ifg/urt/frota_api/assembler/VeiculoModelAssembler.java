@@ -21,6 +21,7 @@ public class VeiculoModelAssembler
         model.add(linkTo(methodOn(VeiculoController.class).listar(null, null)).withRel("veiculos"));
         model.add(linkTo(methodOn(AbastecimentoController.class).listar(dto.id(), null)).withRel("abastecimentos"));
         model.add(linkTo(methodOn(ManutencaoController.class).listar(dto.id(), null)).withRel("manutencoes"));
+        model.add(linkTo(methodOn(ViagemController.class).listar(dto.id(), null, null, null)).withRel("viagens"));
         model.add(linkTo(methodOn(DocumentoController.class).listar(null, dto.id(), null, null)).withRel("documentos"));
         // Links condicionais: o front só mostra a ação se ela for possível
         if (dto.status() != StatusVeiculo.INATIVO) {

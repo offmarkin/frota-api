@@ -239,4 +239,90 @@ class FrotaApiIntegrationTest {
         post("/api/v1/abastecimentos", json.formatted(veiculo, motoristaId, hoje, 1200))
                 .andExpect(status().isCreated());
     }
+
+    private long criarMotoristaHabilitado(String nome, String cpf, String cnh, LocalDate vencimentoCnh) throws Exception {
+        String resposta = post("/api/v1/motoristas", """
+                {"nome":"%s","cpf":"%s","cnhNumero":"%s","cnhCategoria":"B"}
+                """.formatted(nome, cpf, cnh)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(resposta, "$.id")).longValue();
+        post("/api/v1/documentos", """
+                {"tipo":"CNH","dataEmissao":"%s","dataVencimento":"%s","motoristaId":%d}
+                """.formatted(vencimentoCnh.minusYears(10), vencimentoCnh, id)).andExpect(status().isCreated());
+        return id;
+    }
+
+    @Test
+    void registraRetiradaEDevolucaoComRegras() throws Exception {
+        long carro = criarVeiculo("VGM1B23", 5000);
+        long outroCarro = criarVeiculo("VGM4C56", 100);
+        long ana = criarMotoristaHabilitado("Ana Costa", "529.982.247-25", "11111111111", hoje.plusYears(3));
+        long bruno = criarMotoristaHabilitado("Bruno Reis", "111.444.777-35", "22222222222", hoje.plusYears(3));
+        long carlos = criarMotoristaHabilitado("Carlos Dias", "390.533.447-05", "33333333333", hoje.minusDays(5));
+
+        // retirada sem informar km: usa o km atual do veículo
+        String resposta = post("/api/v1/viagens", """
+                {"veiculoId":%d,"motoristaId":%d,"destino":"Goiânia"}
+                """.formatted(carro, ana))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kmInicial").value(5000))
+                .andExpect(jsonPath("$.situacao").value("EM_ANDAMENTO"))
+                .andExpect(jsonPath("$._links.devolver.href").exists())
+                .andReturn().getResponse().getContentAsString();
+        long viagem = ((Number) JsonPath.read(resposta, "$.id")).longValue();
+
+        // veículo já em uso
+        post("/api/v1/viagens", """
+                {"veiculoId":%d,"motoristaId":%d}
+                """.formatted(carro, bruno))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("já está em uso por Ana Costa")));
+
+        // motorista que ainda não devolveu outro veículo
+        post("/api/v1/viagens", """
+                {"veiculoId":%d,"motoristaId":%d}
+                """.formatted(outroCarro, ana))
+                .andExpect(status().isConflict());
+
+        // CNH vencida
+        post("/api/v1/viagens", """
+                {"veiculoId":%d,"motoristaId":%d}
+                """.formatted(outroCarro, carlos))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail", containsString("venceu em")));
+
+        // km final menor que o inicial
+        mvc.perform(patch("/api/v1/viagens/" + viagem + "/devolucao").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kmFinal\":4000}"))
+                .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(get("/api/v1/dashboard/resumo")).andExpect(jsonPath("$.veiculosEmUso").value(1));
+
+        // devolução
+        mvc.perform(patch("/api/v1/viagens/" + viagem + "/devolucao").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"kmFinal\":5270,\"observacao\":\"Tudo certo\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("FINALIZADA"))
+                .andExpect(jsonPath("$.kmPercorridos").value(270))
+                .andExpect(jsonPath("$.dataHoraDevolucao").exists())
+                .andExpect(jsonPath("$._links.devolver").doesNotExist());
+
+        mvc.perform(get("/api/v1/veiculos/" + carro)).andExpect(jsonPath("$.kmAtual").value(5270));
+
+        // devolveu: veículo liberado para outro motorista
+        post("/api/v1/viagens", """
+                {"veiculoId":%d,"motoristaId":%d}
+                """.formatted(carro, bruno)).andExpect(status().isCreated());
+
+        // tabela para o front: paginada e filtrável
+        mvc.perform(get("/api/v1/viagens?page=0&size=10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.viagens", hasSize(2)))
+                .andExpect(jsonPath("$._embedded.viagens[0].motoristaNome").value("Bruno Reis"))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        mvc.perform(get("/api/v1/viagens?emAndamento=false"))
+                .andExpect(jsonPath("$._embedded.viagens", hasSize(1)))
+                .andExpect(jsonPath("$._embedded.viagens[0].placa").value("VGM1B23"));
+        mvc.perform(get("/api/v1/viagens?motoristaId=" + ana))
+                .andExpect(jsonPath("$._embedded.viagens", hasSize(1)));
+    }
 }

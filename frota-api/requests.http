@@ -43,6 +43,24 @@ Content-Type: application/json
 
 {"tipo":"SEGURO","numero":"APL-998877","dataEmissao":"2026-01-10","dataVencimento":"2027-01-10","valor":2800.00,"veiculoId":1}
 
+### Retirada do veículo (km e data/hora opcionais: usa o km atual e agora)
+POST {{base}}/viagens
+Content-Type: application/json
+
+{"veiculoId":1,"motoristaId":1,"destino":"Goiânia","finalidade":"Entrega de mercadorias"}
+
+### Devolução
+PATCH {{base}}/viagens/1/devolucao
+Content-Type: application/json
+
+{"kmFinal":35820,"observacao":"Sem ocorrências"}
+
+### Tabela de viagens (quem pegou e quando devolveu)
+GET {{base}}/viagens?page=0&size=10
+
+### Veículos fora agora
+GET {{base}}/viagens?emAndamento=true
+
 ### Listagem paginada
 GET {{base}}/veiculos?page=0&size=10&sort=modelo,asc
 
