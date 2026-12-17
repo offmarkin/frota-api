@@ -1,0 +1,77 @@
+### Exemplos para testar no IntelliJ (HTTP Client) ou VS Code (REST Client)
+@base = http://localhost:8080/api/v1
+
+### Cadastrar veículo
+POST {{base}}/veiculos
+Content-Type: application/json
+
+{"placa":"ABC1D23","marca":"Volkswagen","modelo":"Saveiro 1.6","ano":2022,"combustivel":"FLEX","kmAtual":35000}
+
+### Cadastrar motorista
+POST {{base}}/motoristas
+Content-Type: application/json
+
+{"nome":"Maria Souza","cpf":"529.982.247-25","cnhNumero":"01234567890","cnhCategoria":"B","telefone":"(64) 99999-0000"}
+
+### CNH do motorista
+POST {{base}}/documentos
+Content-Type: application/json
+
+{"tipo":"CNH","numero":"01234567890","dataEmissao":"2022-03-01","dataVencimento":"2027-03-01","motoristaId":1}
+
+### 1º abastecimento (tanque cheio, ainda sem consumo)
+POST {{base}}/abastecimentos
+Content-Type: application/json
+
+{"veiculoId":1,"motoristaId":1,"data":"2026-12-01","km":35100,"litros":40,"valorTotal":240.00,"tanqueCheio":true,"posto":"Posto Central"}
+
+### 2º abastecimento (tanque cheio): consumo = 450 km / 37.5 l = 12.00 km/l
+POST {{base}}/abastecimentos
+Content-Type: application/json
+
+{"veiculoId":1,"motoristaId":1,"data":"2026-12-10","km":35550,"litros":37.5,"valorTotal":228.75,"tanqueCheio":true}
+
+### Manutenção com próxima revisão em 10.000 km ou 6 meses
+POST {{base}}/manutencoes
+Content-Type: application/json
+
+{"veiculoId":1,"tipo":"PREVENTIVA","servico":"Troca de óleo","descricao":"Óleo 5W30 + filtro","data":"2026-12-01","km":35000,"custo":320.00,"oficina":"Oficina do João","intervaloKm":10000,"intervaloMeses":6}
+
+### Seguro do veículo
+POST {{base}}/documentos
+Content-Type: application/json
+
+{"tipo":"SEGURO","numero":"APL-998877","dataEmissao":"2026-01-10","dataVencimento":"2027-01-10","valor":2800.00,"veiculoId":1}
+
+### Retirada do veículo (km e data/hora opcionais: usa o km atual e agora)
+POST {{base}}/viagens
+Content-Type: application/json
+
+{"veiculoId":1,"motoristaId":1,"destino":"Goiânia","finalidade":"Entrega de mercadorias"}
+
+### Devolução
+PATCH {{base}}/viagens/1/devolucao
+Content-Type: application/json
+
+{"kmFinal":35820,"observacao":"Sem ocorrências"}
+
+### Tabela de viagens (quem pegou e quando devolveu)
+GET {{base}}/viagens?page=0&size=10
+
+### Veículos fora agora
+GET {{base}}/viagens?emAndamento=true
+
+### Listagem paginada
+GET {{base}}/veiculos?page=0&size=10&sort=modelo,asc
+
+### Alertas de manutenção (faltando até 1000 km ou 30 dias)
+GET {{base}}/manutencoes/alertas?antecedenciaKm=1000&antecedenciaDias=30
+
+### Documentos vencidos ou vencendo em 60 dias
+GET {{base}}/documentos/vencimentos?dias=60
+
+### Dashboard: custos por veículo no ano
+GET {{base}}/dashboard/custos?inicio=2026-01-01&fim=2026-12-31
+
+### Dashboard: resumo
+GET {{base}}/dashboard/resumo

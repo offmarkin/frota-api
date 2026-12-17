@@ -1,0 +1,9 @@
+*.mv.db
+*.trace.db
+target/
+data/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
